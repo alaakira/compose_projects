@@ -2,10 +2,8 @@ package com.alaaibrahim.composeprojects.stop_watch
 
 import android.app.NotificationManager
 import android.app.Service
-import android.content.Context
 import android.content.Intent
-import android.content.pm.ServiceInfo
-import android.os.Build
+import android.os.Binder
 import android.os.IBinder
 import android.util.Log
 import androidx.core.app.NotificationCompat
@@ -27,6 +25,7 @@ class StopWatchService : Service() {
 
     private val serviceScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     private var timerJob: Job? = null
+    private val binder = StopWatchServiceBinder()
 
     suspend fun startTimer() {
         while (true) {
@@ -36,8 +35,8 @@ class StopWatchService : Service() {
         }
     }
 
-    override fun onBind(p0: Intent?): IBinder? {
-        return null
+    override fun onBind(p0: Intent?): IBinder {
+        return binder
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -49,28 +48,16 @@ class StopWatchService : Service() {
             }
 
             ACTION_RUNNING -> {
-                startForegroundService()
                 onRunClicked()
             }
         }
         return START_STICKY
     }
 
-    private fun startForegroundService() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            startForeground(1, notificationBuilder.build(), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
-        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(1, notificationBuilder.build(), ServiceInfo.FOREGROUND_SERVICE_TYPE_NONE)
-        } else {
-            startForeground(1, notificationBuilder.build())
-        }
-    }
-
     private fun updateNotification() {
         val time = "${timerNotificator.hoursSTR}:${timerNotificator.minutesSTR}:${timerNotificator.secondsSTR}"
         notificationManager.notify(1, notificationBuilder.setContentText(time).build())
     }
-
     private fun onRunClicked() {
         if (timerJob?.isActive == true) return
         timerJob = serviceScope.launch {
@@ -82,6 +69,7 @@ class StopWatchService : Service() {
     private fun onStaleClicked() {
         timerNotificator.timer = 0
         timerJob?.cancel()
+        notificationManager.cancel(1)
         stopSelf()
     }
 
@@ -96,20 +84,20 @@ class StopWatchService : Service() {
         const val ACTION_STALE = "ACTION_STALE"
         const val ACTION_RUNNING = "ACTION_RUNNING"
 
-        fun start(context: Context) {
-            Intent(context, StopWatchService::class.java).let {
-                it.action = ACTION_RUNNING
-                context.startService(it)
-            }
-        }
+    }
 
-        fun stale(context: Context) {
-            Intent(context, StopWatchService::class.java).let {
-                it.action = ACTION_STALE
-                context.startService(it)
-            }
-        }
+    fun start() {
+        onRunClicked()
 
+    }
+
+    fun stale() {
+        onStaleClicked()
+    }
+
+
+    inner class StopWatchServiceBinder : Binder() {
+        fun getService(): StopWatchService = this@StopWatchService
     }
 
 }

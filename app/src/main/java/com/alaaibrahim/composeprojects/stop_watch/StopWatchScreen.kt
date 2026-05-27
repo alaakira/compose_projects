@@ -1,5 +1,10 @@
 package com.alaaibrahim.composeprojects.stop_watch
 
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.ServiceConnection
+import android.os.IBinder
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
@@ -14,6 +19,11 @@ import androidx.compose.material3.ElevatedButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -23,9 +33,35 @@ import androidx.compose.ui.unit.dp
 
 @Composable
 fun StopWatchScreen(
-    modifier: Modifier = Modifier, timerNotificator: TimerNotificator = TimerNotificator()
+    modifier: Modifier = Modifier,
+    timerNotificator: TimerNotificator = TimerNotificator(),
 ) {
     val context = LocalContext.current
+
+    // 1. State to hold the service instance
+    var stopWatchService by remember { mutableStateOf<StopWatchService?>(null) }
+
+    // 2. Manage the connection lifecycle
+    DisposableEffect(context) {
+        val intent = Intent(context, StopWatchService::class.java)
+        context.startService(intent)
+        val connection = object : ServiceConnection {
+            override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
+                val binder = service as StopWatchService.StopWatchServiceBinder
+                stopWatchService = binder.getService()
+            }
+
+            override fun onServiceDisconnected(name: ComponentName?) {
+                stopWatchService = null
+            }
+        }
+
+        context.bindService(intent, connection, Context.BIND_AUTO_CREATE)
+
+        onDispose {
+            context.unbindService(connection)
+        }
+    }
 
     val hours = timerNotificator.hours
     val minutes = timerNotificator.minutes
@@ -49,14 +85,14 @@ fun StopWatchScreen(
             ElevatedButton(
                 modifier = Modifier,
                 onClick = {
-                    StopWatchService.stale(context)
+                    stopWatchService?.stale()
                 }) {
                 Text("Stale", textAlign = TextAlign.Center)
             }
             Button(
                 modifier = Modifier,
                 onClick = {
-                    StopWatchService.start(context)
+                    stopWatchService?.start()
                 }) {
                 Text("Running", Modifier.padding(0.dp))
             }

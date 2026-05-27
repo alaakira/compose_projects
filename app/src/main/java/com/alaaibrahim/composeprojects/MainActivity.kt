@@ -32,7 +32,7 @@ class MainActivity : ComponentActivity() {
                         modifier = Modifier
                             .fillMaxSize()
                             .padding(paddingValues = innerPadding),
-                        timerNotificator = timerNotificator
+                        timerNotificator = timerNotificator,
                     )
                 }
             }
